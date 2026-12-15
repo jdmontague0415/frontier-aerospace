@@ -1,5 +1,6 @@
 const screens=['Headquarters','Contracts','Missions','Research','Vehicles','Mission Control','Facilities','Business','Finance','Star Chart','Archives','Settings']
-let page=0,speed=0,slot=0,db,slotsData={},timer,phase=0,flight,notice='',mode='title'
+let playback=1,flightFrames=0;let page=0,speed=0,slot=0,db,slotsData={},timer,phase=0,flight,notice='',mode='title'
+const clean=s=>s.replace(/[<>]/g,'').trim()
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(label,action,cls='',off=false)=>`<button class="${cls}" onclick="${action}" ${off?'disabled':''}>${label}</button>`
 const card=(tag,title,body,cls='')=>`<article class="${cls}"><small>${tag}</small><h3>${title}</h3>${body}</article>`
@@ -66,24 +67,26 @@ function createForm(i){
  if(slotsData['s'+i]&&!confirm('Replace existing company when you launch?'))return
  modal(`<small>Corporate charter / 0${i+1}</small><h2>New company</h2><form onsubmit="event.preventDefault();found(${i})"><label>Company<input required maxlength=35 id=company value="Frontier Aerospace"></label><label>Founder<input required maxlength=28 id=founder value="Director"></label><label>Insignia ${select('logo',[0,1,2,3].map(mark))}</label><label>Company color<input type=color value="#b74b24" id=color></label><label>Difficulty${select('diff',['Casual • $40M','Standard • $25M','Executive • $16M'],1)}</label><button class=primary>Launch company</button></form>`)
 }
-function found(i){slot=i;start(val('company'),val('founder'),val('color'),+val('logo'),+val('diff'),1+Math.floor(Math.random()*2e9));flight=null;mode='play';popup.close();go(0);save()}
+function found(i){slot=i;start(clean(val('company'))||'Frontier Aerospace',clean(val('founder'))||'Director',val('color'),+val('logo'),+val('diff'),1+Math.floor(Math.random()*2e9));flight=null;mode='play';popup.close();go(0);save()}
 function go(i){page=i;speed=0;popup.close();location.hash='screen-'+i;render();scrollTo(0,0)}
 function act(ok=true){speed=0;notice=ok===false?'Check cash, capacity and prerequisites. No transaction made.':'';save();render()}
 function tick(n,next=false){
+
  if(!g||mode!='play'||popup.open)return
  let log0=g.log[0],r=g.reports.length,aw=Object.keys(g.awards).length
  for(let i=0;i<n;i++){
+ let project=g.work.some(w=>w.end==g.day+1),deadline=g.active.some(m=>!m.end&&m.due==g.day+4)
  day()
- if(g.reports.length!=r||g.cash<0||next&&g.log[0]!=log0||Object.keys(g.awards).length!=aw){speed=0;break}
+ if((g.watch&&g.reports.length!=r)||(g.pause&&(project||deadline||g.reports.length!=r))||next&&g.reports.length!=r||g.cash<0||next&&g.log[0]!=log0||Object.keys(g.awards).length!=aw){speed=0;break}
  }
  save();render()
- if(g.reports.length!=r){
+ if(g.reports.length!=r&&(g.watch||g.pause||next||n==1)){
  let list=g.reports.slice(0,g.reports.length-r)
- if(g.watch&&localStorage.reduce!=1&&list[0].model)watch(list[0]);else modal(list.map(report).join(''))
+ if(g.watch&&localStorage.reduce!=1&&list.length==1&&list[0].model)watch(list[0]);else modal(list.map(report).join(''))
  }else if(g.cash<0)go(8)
 }
-function watch(m){speed=0;flight=m;phase=0;go(5);clearInterval(timer);timer=setInterval(()=>{if(page!=5||mode!='play'||phase>=6){clearInterval(timer);return}phase++;render()},950)}
-function report(m){return card('Flight '+m.id+' / '+date(m.day),esc(m.name)+' • '+m.result,`<p>${places[m.z]} · ${m.pay} kg · ${esc(m.model||'Unassigned')} #${m.serial||'—'} · ${m.recovery}</p>Payment ${money(m.paid)}<br>Operations ${money(m.cost||0)}<br>Vehicle & service ${money(m.charge)}<p><strong>Net ${money(m.profit)}</strong></p>`+Object.keys(g.awards).filter(i=>g.awards[i]==m.day).map(i=>'★ '+goals[i]).join('<br>'))}
+function watch(m){speed=0;flight=m;phase=flightFrames=0;playback=1;go(5);clearInterval(timer);timer=setInterval(()=>{if(page!=5||mode!='play'||phase>=6){clearInterval(timer);return}if((flightFrames+=playback)>=10){flightFrames=0;phase++;render()}},250)}
+function report(m){return card('Flight '+m.id+' / '+date(m.day),esc(m.name)+' • '+m.result,`<p>${places[m.z]} · ${m.pay} kg · ${esc(m.model||'Unassigned')} #${m.serial||'—'} · ${m.recovery}</p>Reputation ${m.change>0?"+":""}${m.change??0} · Flight XP +${Number(m.success)}${m.delay?" · Weather hold +3d":""}<br>Payment ${money(m.paid)}<br>Operations ${money(m.cost||0)}<br>Vehicle & service ${money(m.charge)}<p><strong>Net ${money(m.profit)}</strong></p>`+Object.keys(g.awards).filter(i=>g.awards[i]==m.day).map(i=>'★ '+goals[i]).join('<br>'))}
 function orderButton(t,i,name,p=0){
  let [cost,time,ok]=quote(t,i,p),full=working(t)>=capacity(t)
  return '<p>'+money(cost)+' • '+time+' days</p>'+btn(working(t,i)&&t!='build'?'Under way':!ok?'Locked':full?'At capacity':cost>g.cash?'Insufficient funds':t.toUpperCase(),`act(order('${t}',${i},${p},${name}))`,'primary',!ok||full||cost>g.cash)
@@ -114,12 +117,12 @@ function view(){
  let i=6*b+k
  return card(has(i)?'✓ Complete':'R&D / '+i,n,e+(has(i)?'':'<p>Requires '+needs[i].map(j=>tech[j][0]).join(', ')+'</p>'+orderButton('research',i,'tech['+i+'][0]')+btn('Queue','act(g.queue.push('+i+'))','',g.queue.includes(i)||!!working('research',i))))
  })).replaceAll('✓ Complete','✓ Complete')).join('')
- case 4:return card('New program','Commission vehicle family',select('class',classes,cls,'cls=+this.value;render()')+select('priority',priorities,priority,'priority=+this.value;render()')+`<input id=model maxlength=25 aria-label="Family name" value="${['Swift','Pioneer','Vector','Horizon','Titan','Odyssey'][cls]}"><p>${kg[cls]} kg base · plant & pad L${level[cls]} · ${requires[cls].map(i=>tech[i][0]).join(', ')}<br>${!cls||has(13)?'Recoverable':'Expendable • research Booster recovery before design for reuse'}</p>`+orderButton('design',cls,"val('model')||classes[cls]",priority))+activity()+grid(g.designs.map((d,i)=>card(classes[d.c]+' / Mk '+d.gen,esc(d.name),d.payload+' kg • '+priorities[d.p]+' • '+(d.reuse?d.life+' uses':'Expendable')+orderButton('build',i,'g.designs['+i+'].name')+input('Maintain fleet quantity','g.designs['+i+'].target',d.target,50))))+'<h2>Fleet register</h2>'+g.fleet.map((v,i)=>'<div class=line>#'+v.id+' '+esc(g.designs[v.i].name)+' · '+v.uses+' flights · '+v.state+' '+(v.state=='Service'?orderButton('repair',i,"'Service'"):v.state=='Ready'?btn('Sell '+money(g.designs[v.i].cost*.2),'sell('+i+')'):'')+'</div>').join('')
+ case 4:return card('New program','Commission vehicle family',select('class',classes,cls,'cls=+this.value;render()')+select('priority',priorities,priority,'priority=+this.value;render()')+`<input id=model maxlength=25 aria-label="Family name" value="${['Swift','Pioneer','Vector','Horizon','Titan','Odyssey'][cls]}"><p>${kg[cls]} kg base · plant & pad L${level[cls]} · ${requires[cls].map(i=>tech[i][0]).join(', ')}<br>${!cls||has(13)?'Recoverable':'Expendable • research Booster recovery before design for reuse'}</p>`+orderButton('design',cls,"clean(val('model'))||classes[cls]",priority))+activity()+grid(g.designs.map((d,i)=>card(classes[d.c]+' / Mk '+d.gen,esc(d.name),d.payload+' kg • '+priorities[d.p]+' • '+(d.reuse?d.life+' uses':'Expendable')+orderButton('build',i,'g.designs['+i+'].name')+input('Maintain fleet quantity','g.designs['+i+'].target',d.target,50))))+'<h2>Fleet register</h2>'+g.fleet.map((v,i)=>'<div class=line>#'+v.id+' '+esc(g.designs[v.i].name)+' · '+v.uses+' flights · '+v.state+' '+(v.state=='Service'?orderButton('repair',i,"'Service'"):v.state=='Ready'?btn('Sell '+money(g.designs[v.i].cost*.2),'sell('+i+')'):'')+'</div>').join('')
  case 5:{
  let m=flight||g.reports[0]
  if(!m)return card('Standby','Awaiting first flight',link(2))+art()
  let p=flight?phase:6
- return '<div class=crt>FLIGHT '+m.id+' / '+esc(m.name)+'<br>'+art(p)+'<br>'+['T−10  •  GUIDANCE INTERNAL','LIFTOFF','MAX Q',m.z==1?'COAST':'STAGE SEPARATION',m.z>=6?'TRANSLUNAR INJECTION':m.z==1?'APOGEE':'ORBIT INSERTION',m.z==7?'POWERED DESCENT':'PAYLOAD SEQUENCE',m.result][p]+'<br><progress max=6 value='+p+'></progress></div>'+(p<6?btn('Skip to report','phase=6;render()'):report(m)+link(1)+link(0))}
+ return '<div class=crt>FLIGHT '+m.id+' / '+esc(m.name)+'<br>'+art(p)+'<br>'+['T−10  •  GUIDANCE INTERNAL','LIFTOFF','MAX Q',m.z==1?'COAST':'STAGE SEPARATION',m.z>=6?'TRANSLUNAR INJECTION':m.z==1?'APOGEE':'ORBIT INSERTION',m.z==7?'POWERED DESCENT':'PAYLOAD SEQUENCE',m.result][p]+'<br><progress max=6 value='+p+'></progress></div>'+(p<6?btn(playback==1?'Accelerate 5×':'Normal speed','playback=playback==1?5:1;render()')+btn('Skip to report','phase=6;render()')+link(0):report(m)+link(1)+link(0))}
  case 6:return activity()+grid(sites.map((s,i)=>card('Level '+g.site[i],s,effects[i]+(g.site[i]<5?orderButton('upgrade',i,'sites['+i+']'):''))))+'<h2>Personnel</h2>'+grid(departments.map((s,i)=>card(g.xp[i]+' XP',s,g.staff[i]+' staff • '+money(g.staff[i]*.01)+'/mo<br>'+btn('−','act(g.staff['+i+']--)','',g.staff[i]<=1)+btn('+','act(g.staff['+i+']++)','',g.staff[i]>=15))))
  case 7:return '<p>Deploy a satellite to enter commercial services. Operating expenses consume 22% of sales.</p>'+grid(ventures.map(([s,t,c,r],i)=>card(g.biz.includes(i)?'Operational':'Investment',s,tech[t][0]+(['','','',' + Orbital Infrastructure facility',' + crew flight',' + lunar landing'][i])+'<p>'+money(r)+'/month</p>'+ (g.biz.includes(i)?'✓ Active':btn('Fund '+money(c),'act(invest('+i+'))')))))+'<h2>Competition</h2>'+grid(g.rivals.map(([c,r,t,n],i)=>card('Rival / '+i,rivals[i],money(c)+' · Rep '+Math.floor(r)+' · Tech '+t.toFixed(1)+' · '+n+' flights')))
  case 8:return stats({Cash:money(g.cash),Valuation:money(valuation()),Sales:money(g.revenue),Overhead:money(overhead()),'Monthly sales':money(income()),Debt:money(g.loan)})+card('36 months • 0.6% monthly before administration savings','Credit facility',g.loan?money(g.payment)+' principal per month plus interest':btn('Borrow '+money(Math.min(150,5+g.rep*.5+g.revenue*.04)),'act(borrow())'))+(g.cash<0?'Sell idle vehicles or reduce staffing. '+link(4)+link(6):'')+g.ledger.slice(0,150).map(([d,s,n,c])=>'<div class="strip line"><code>'+date(d)+'</code> '+esc(s)+' <b class='+(n<0?'bad':'ok')+'>'+money(n)+'</b> Balance '+money(c)+'</div>').join('')
@@ -128,7 +131,7 @@ function view(){
  case 11:return card('Slot '+(slot+1),'Company files',btn('Save','save();modal(\'Saved locally\')')+btn('Load / import','slotsMenu()')+btn('Export JSON','exportSave()')+btn('Reset','createForm(slot)')+btn('Title','mode=\'title\';render()'))+card('Operations','Policies',toggles()+input('Minimum reserve ($M)','g.reserve',g.reserve)+ (g.site[0]<2?'Upgrade headquarters to level 2 for automatic bidding.':btn('Auto bid '+(g.auto?'ON':'OFF'),'g.auto=!g.auto;act()')+[['profit','Minimum profit ($M)'],['chance','Minimum reliability %'],['complexity','Maximum destination number'],['buffer','Deadline buffer (days)'],['max','Contract limit']].map(([k,s])=>input(s,'g.'+k,g[k])).join('')))
  }}
 function sell(i){let v=g.fleet[i];if(v.state=='Ready'&&confirm('Sell this vehicle?')){v.state='Sold';post('Asset sale',g.designs[v.i].cost*.2);act()}}
-function toggles(){return ['watch','repair','tutorial'].map((k,i)=>btn(['Watch flights','Auto service','Hints'][i]+' '+(g[k]?'ON':'OFF'),'g.'+k+'=!g.'+k+';act()')).join('')}
+function toggles(){return ['watch','repair','tutorial','pause'].map((k,i)=>btn(['Watch flights','Auto service','Hints','Pause on projects & flights'][i]+' '+(g[k]?'ON':'OFF'),'g.'+k+'=!g.'+k+';act()')).join('')}
 function render(){
  if(mode=='title'){
  root.innerHTML='<section class=cover><div class=poster><div><small>Independent spaceflight • Series 01</small><h1>Frontier<br><em>Aerospace</em></h1><p>Company management simulator  /  V1.0</p>'+btn('Continue →','loadSlot(slot)','',!slotsData['s'+slot])+btn('New company','slotsMenu(true)','primary')+btn('Load game','slotsMenu()')+btn('Settings','preferences()')+'</div>'+art()+'</div></section>';return}
@@ -139,7 +142,7 @@ function render(){
 function more(){modal('<h2>Divisions</h2>'+screens.map((_,i)=>link(i)).join(''))}
 function preferences(){modal('<h2>Settings</h2>'+btn('Toggle reduced motion','localStorage.reduce=localStorage.reduce==1?0:1;preferences()')+' Motion '+(localStorage.reduce==1?'reduced':'normal')+'<p>Flight playback and automation can be adjusted in your company settings.</p>')}
 let elapsed=0
-setInterval(()=>{if(speed&&!document.hidden&&!popup.open){elapsed+=speed/40;if(elapsed>=1){tick(Math.floor(elapsed));elapsed%=1}}},250)
+setInterval(()=>{if(speed&&!document.hidden&&!["INPUT","SELECT"].includes(document.activeElement?.tagName)&&!popup.open){elapsed+=speed/40;if(elapsed>=1){tick(Math.floor(elapsed));elapsed%=1}}},250)
 onhashchange=()=>{let i=+location.hash.split('-')[1];if(mode=='play'&&screens[i]&&page!=i){page=i;speed=0;render()}}
 async function init(){
  slot=Number(localStorage.frontierLast)||0

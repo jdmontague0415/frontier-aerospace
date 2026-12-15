@@ -1,7 +1,7 @@
 let g
 const sum=a=>a.reduce((x,y)=>x+y,0),has=i=>+g.tech.includes(i),ready=a=>a.every(has),money=x=>(x<0?'−':'')+'$'+Math.abs(x).toFixed(2)+'M',roll=()=> (g.seed=g.seed*16807%2147483647)/2147483647
 function start(name='Frontier Aerospace',founder='Director',color='#b84e27',logo=0,diff=1,seed=134){
- g={schema:1,version:'1.0.0',day:1,name,founder,color,logo,diff,seed,cash:[40,25,16][diff],rep:10,staff:[3,3,3,3,3,3],xp:[0,0,0,0,0,0],site:[1,1,1,1,1,1,1,0,1,0,0],tech:[0,6,12,24],queue:[],work:[],fleet:[],designs:[],market:[],active:[],reports:[],ledger:[],log:[],awards:{},biz:[],loan:0,payment:0,revenue:0,wins:0,id:0,price:1,rivals:rivals.map(()=>[30,10,1,0]),policy:0,repair:true,auto:false,reserve:3,profit:.25,chance:90,complexity:3,buffer:5,max:2,tutorial:true,watch:true}
+ g={schema:1,version:'1.0.0',day:1,name,founder,color,logo,diff,seed,cash:[40,25,16][diff],rep:10,staff:[3,3,3,3,3,3],xp:[0,0,0,0,0,0],site:[1,1,1,1,1,1,1,0,1,0,0],tech:[0,6,12,24],queue:[],work:[],fleet:[],designs:[],market:[],active:[],reports:[],ledger:[],log:[],awards:{},biz:[],loan:0,payment:0,revenue:0,wins:0,id:0,price:1,rivals:rivals.map(()=>[30,10,1,0]),policy:0,repair:true,auto:false,reserve:3,profit:.25,chance:90,complexity:3,buffer:5,max:2,tutorial:true,watch:true,pause:true}
  design(0,0,'Kestrel');vehicle(0);vehicle(0);refresh()
 }
 function log(s){g.log.unshift([g.day,s]);g.log.length=Math.min(300,g.log.length)}
@@ -102,9 +102,9 @@ function resolveFlight(m){
  }
  let profit=paid-(m.cost||0)-charge
  if(profit>0&&success){award(2);if(m.z==7)award(15)}
- g.rep=Math.max(0,Math.min(100,g.rep+(success?2:-4)))
+ let prior=g.rep;g.rep=Math.max(0,Math.min(100,g.rep+(success?2:-4)))
  post(m.name+' • '+result,paid,paid>0);g.active.splice(g.active.indexOf(m),1)
- g.reports.unshift({...m,result,paid,recovery,profit,charge,day:g.day,success});log(result+' • '+m.name+' • '+money(profit))
+ g.reports.unshift({...m,result,paid,recovery,profit,charge,change:g.rep-prior,day:g.day,success});log(result+' • '+m.name+' • '+money(profit))
 }
 const income=()=>sum(g.biz.map(i=>ventures[i][3])),overhead=()=>sum(g.staff)*.01+sum(g.site)*.00875+income()*.22,valuation=()=>g.cash-g.loan+income()*15+g.revenue*.35
 function invest(i){
@@ -142,6 +142,9 @@ function day(){
 function restore(raw){
  let x=JSON.parse(raw)
  if(x.schema!==1||!Number.isFinite(x.cash)||!Number.isInteger(x.day)||!Number.isInteger(x.seed)||!Array.isArray(x.designs)||!x.designs.length||!x.fleet.every(v=>x.designs[v.i])||x.site.length!=11||x.staff.length!=6||!x.tech.every(i=>tech[i])||!x.biz.every(i=>ventures[i])||!/^#[a-f0-9]{6}$/i.test(x.color))throw Error('Invalid file')
+ if(JSON.stringify(x).match(/[<>]/))throw Error('Unsupported markup')
+ if(!Number.isInteger(x.policy)||!Number.isInteger(x.logo)||!Number.isInteger(x.diff)||!Array.isArray(x.rivals)||!x.rivals.every(r=>r.length===4&&r.every(Number.isFinite)))throw Error()
+ if(x.pause===undefined)x.pause=true
  let old=g
  try{start();for(let k in g)if(typeof g[k]!=typeof x[k]||Array.isArray(g[k])&&!Array.isArray(x[k])||x[k]===null)throw Error()
  for(let a of [x.staff,x.site])if(!a.every(n=>Number.isInteger(n)&&n>=0&&n<=100))throw Error()
