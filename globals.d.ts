@@ -1,0 +1,1 @@
+declare const root:HTMLElement, popup:HTMLDialogElement;

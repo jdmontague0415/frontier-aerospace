@@ -1,0 +1,6 @@
+# Frontier Aerospace 1.0.0 • initial playable build
+The private repository cannot currently enable Pages. Deployment, real installation, cache updates, IndexedDB on physical devices and visual checks at the four target sizes remain unverified. Local Node tests cover three campaign trajectories, persistence using the fallback store, UI markup and a simulated cache.
+
+Simplifications include fixed client templates and five-day replenishment, aggregate facility slots and staffing, static subscription businesses, simplified competitors and crew clearance, a schematic chart, and short phase-based replay without continuous physical simulation. No custom launch date, formal bankruptcy proceedings, full restructuring, interactive tutorial sequence or historical save migrations. Negative balances pause automatic spending. The first delivered flight is protected in normal play. Actual human pacing remains unmeasured. No Mars or interstellar gameplay in v1.
+
+Next priorities are real-device installation and save recovery checks, mobile usability, expanded contract negotiations and balancing late-game automation.

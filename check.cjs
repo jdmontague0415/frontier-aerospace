@@ -1,0 +1,3 @@
+const ts=require(process.env.TYPESCRIPT_PATH||'typescript')
+const program=ts.createProgram(['data.js','engine.js','ui.js','globals.d.ts'],{allowJs:true,checkJs:true,noEmit:true,skipLibCheck:true,target:ts.ScriptTarget.ES2022})
+for(let d of ts.getPreEmitDiagnostics(program)){console.log(d.file?.fileName,d.file?.getLineAndCharacterOfPosition(d.start).line+1,ts.flattenDiagnosticMessageText(d.messageText,' '));process.exitCode=1}

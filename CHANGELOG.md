@@ -1,0 +1,2 @@
+# 1.0.0 — 2026-12-15
+Initial company simulation, twelve screens, seeded flight outcomes, contract planning, development and fleet operations, recurring ventures, lunar progression, three local save slots, offline bundle and deployment workflow.
