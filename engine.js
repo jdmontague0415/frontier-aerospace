@@ -1,7 +1,7 @@
 let g
 const sum=a=>a.reduce((x,y)=>x+y,0),has=i=>+g.tech.includes(i),ready=a=>a.every(has),money=x=>(x<0?'−':'')+'$'+Math.abs(x).toFixed(2)+'M',roll=()=> (g.seed=g.seed*16807%2147483647)/2147483647
 function start(name='Frontier Aerospace',founder='Director',color='#b84e27',logo=0,diff=1,seed=134){
- g={schema:1,version:'1.0.0',day:1,name,founder,color,logo,diff,seed,cash:[40,25,16][diff],rep:10,staff:[3,3,3,3,3,3],xp:[0,0,0,0,0,0],site:[1,1,1,1,1,1,1,0,1,0,0],tech:[0,6,12,24],queue:[],work:[],fleet:[],designs:[],market:[],active:[],reports:[],ledger:[],log:[],awards:{},biz:[],loan:0,payment:0,revenue:0,wins:0,id:0,price:1,rivals:rivals.map(()=>[30,10,1,0]),policy:0,repair:true,auto:false,reserve:3,profit:.25,chance:90,complexity:3,buffer:5,max:2,tutorial:true,watch:true,pause:true}
+ g={schema:1,version:'1.1.0',events:{failure:true,finance:true,first:true,decision:true,projects:false,success:false,month:false},day:1,name,founder,color,logo,diff,seed,cash:[40,25,16][diff],rep:10,staff:[3,3,3,3,3,3],xp:[0,0,0,0,0,0],site:[1,1,1,1,1,1,1,0,1,0,0],tech:[0,6,12,24],queue:[],work:[],fleet:[],designs:[],market:[],active:[],reports:[],ledger:[],log:[],awards:{},biz:[],loan:0,payment:0,revenue:0,wins:0,id:0,price:1,rivals:rivals.map(()=>[30,10,1,0]),policy:0,repair:true,auto:false,reserve:3,profit:.25,chance:90,complexity:3,buffer:5,max:2,tutorial:true,watch:false,pause:true}
  design(0,0,'Kestrel');vehicle(0);vehicle(0);refresh()
 }
 function log(s){g.log.unshift([g.day,s]);g.log.length=Math.min(300,g.log.length)}
@@ -12,7 +12,7 @@ const working=(t,i=-1)=>g.work.filter(w=>w.t==t&&(i<0||w.i==i)).length
 const factor=i=>1+(g.staff[i]-3)*.06+Math.min(.25,g.xp[i]*.005)
 function design(c,p,name){
  const gen=1+g.designs.filter(d=>d.c==c).length
- g.designs.push({name,c,p,gen,target:0,flights:0,cost:unit[c]*(p==1?.8:1)*(1-.15*has(26)),payload:Math.round(kg[c]*(1+.2*Number(p==2)+.1*has(28)+.04*Math.min(5,gen-1))),reuse:!c||!!has(13),life:5+5*Number(p==4)+6*has(16)})
+ g.designs.push({born:g.day,snapshot:[...g.tech],name,c,p,gen,target:0,flights:0,cost:unit[c]*(p==1?.8:1)*(1-.15*has(26)),payload:Math.round(kg[c]*(1+.2*Number(p==2)+.1*has(28)+.04*Math.min(5,gen-1))),reuse:!c||!!has(13),life:5+5*Number(p==4)+6*has(16)})
 }
 function vehicle(i){g.fleet.push({i,id:++g.id,state:'Ready',uses:0})}
 function quote(t,i,p=0){
@@ -27,7 +27,7 @@ function quote(t,i,p=0){
 function order(t,i,p=0,name='',auto=false){
  let [cost,time,ok]=quote(t,i,p)
  if(!ok||working(t)>=capacity(t)||g.cash-cost<(auto?g.reserve:0))return false
- post(t+' • '+name,-cost);g.work.push({t,i,p,name,end:g.day+time})
+ post(t+' • '+name,-cost);g.work.push({start:g.day,t,i,p,name,end:g.day+time})
  if(t=='repair')g.fleet[i].state='Refitting'
  log((auto?'Auto • ':'')+t+' started • '+name);return true
 }
@@ -47,7 +47,7 @@ function refresh(){
  g.market.push({name,z,pay,j,id,client:['Pacific Labs','Arden Telecom','Northstar','Civil Space Office'][id%4],fee:value*(g.day==1?1:g.price*(.95+.1*roll())*(1+g.rep/500)*factor(4)),expires:g.day+30-5*g.diff,due:g.day+45+z*9})
  })
 }
-function plan(m){
+function candidates(m){
  let options=[]
  g.fleet.forEach((v,k)=>{
  let d=g.designs[v.i],z=m.z
@@ -59,7 +59,9 @@ function plan(m){
  let score=[net+chance*.05-time*.01,net,chance,time*-1,(d.reuse?1000:0)+v.uses][g.policy]
  options.push({k,end,cost,net,chance,score,serial:v.id,model:d.name})
  })
- return options.sort((a,b)=>b.score-a.score)[0]
+ return options.sort((a,b)=>b.score-a.score)
+}
+function plan(m){return candidates(m)[0]
 }
 const slots=()=>Math.min(g.site[4],g.site[5])
 function book(m,auto=false){
@@ -70,10 +72,10 @@ function book(m,auto=false){
  if(auto)schedule(m,true)
  return true
 }
-function schedule(m,auto=false){
- let a=plan(m)
+function schedule(m,auto=false,k=-1){
+ let a=k<0?plan(m):candidates(m).find(a=>a.k==k)
  if(!g.active.includes(m)||m.end||!a||g.active.filter(x=>x.end).length>=slots()||g.cash-a.cost<(auto?g.reserve:0))return false
- Object.assign(m,a);g.fleet[a.k].state='Assigned';post(m.name,-m.cost);log('Scheduled '+m.name);return true
+ Object.assign(m,a,{start:g.day});g.fleet[a.k].state='Assigned';post(m.name,-m.cost);log('Scheduled '+m.name);return true
 }
 function resolveFlight(m){
  if(!g.active.includes(m)||g.day<=m.due&&(!m.end||m.end>g.day))return
@@ -117,6 +119,7 @@ function borrow(){
  g.loan=Math.min(150,5+g.rep*.5+g.revenue*.04);g.payment=g.loan/36;post('Credit facility',g.loan)
 }
 function automate(){
+ for(let m of g.active)if(m.approved&&!m.end)schedule(m,true)
  if(g.cash<g.reserve)return
  if(g.repair)g.fleet.forEach((v,i)=>{if(v.state=='Service')order('repair',i,0,'Hull '+v.id,true)})
  if(g.auto&&g.site[0]>=2)for(let m of [...g.market].sort((a,b)=>b.fee-a.fee))book(m,true)
@@ -146,7 +149,7 @@ function restore(raw){
  if(!Number.isInteger(x.policy)||!Number.isInteger(x.logo)||!Number.isInteger(x.diff)||!Array.isArray(x.rivals)||!x.rivals.every(r=>r.length===4&&r.every(Number.isFinite)))throw Error()
  if(x.pause===undefined)x.pause=true
  let old=g
- try{start();for(let k in g)if(typeof g[k]!=typeof x[k]||Array.isArray(g[k])&&!Array.isArray(x[k])||x[k]===null)throw Error()
+ try{start();x.events={...g.events,projects:x.version==="1.0.0"&&x.pause,...x.events};x.version=g.version;for(let k in g)if(typeof g[k]!=typeof x[k]||Array.isArray(g[k])&&!Array.isArray(x[k])||x[k]===null)throw Error()
  for(let a of [x.staff,x.site])if(!a.every(n=>Number.isInteger(n)&&n>=0&&n<=100))throw Error()
  for(let m of [...x.active,...x.market,...x.reports])if(!jobs[m.j]||!Number.isFinite(m.fee)||m.end&&!x.fleet[m.k])throw Error()
  for(let d of x.designs)if(!classes[d.c]||!(d.cost>0))throw Error()
@@ -154,4 +157,50 @@ function restore(raw){
  if(!x.queue.every(i=>tech[i])||!x.log.every(Array.isArray)||!x.ledger.every(Array.isArray)||!x.rivals.every(Array.isArray)||!x.xp.every(Number.isFinite)||!x.work.every(w=>Number.isInteger(w.i)&&w.i>=0))throw Error()
  g=x;overhead();g.market.forEach(plan)
  }catch{g=old;throw Error('Invalid save')}
+}
+const busy=()=>g.active.filter(m=>m.end).length
+const fit=(m,d)=> (!d.c)==(m.z==1)&&d.payload*[0,1,1,.8,.38,.5,.22,.1][m.z]>=m.pay
+function approve(m,k=-1){
+ if(!m||m.end||busy()>=slots())return false
+ let a=k<0?plan(m):candidates(m).find(v=>v.k==k)
+ if(!a||a.cost>g.cash||(!g.active.includes(m)&&!book(m)))return false
+ return schedule(m,false,k)
+}
+function recommended(i){
+ let d=g.designs[i],supply=working('build',i),inventory=supply
+ for(let v of g.fleet)if(v.i==i&&!['Lost','Expended','Retired','Sold'].includes(v.state)){
+ if(v.state=='Assigned'&&(!d.reuse||v.uses+1>=d.life))continue
+ inventory++;supply++
+ }
+ let demand=g.active.filter(m=>!m.end&&g.designs.findIndex(x=>fit(m,x)&&level[x.c]<=g.site[4])==i&&!plan(m)).length
+ return Math.max(0,d.target-inventory,demand-supply)
+}
+function timeline(){
+ let rows=[],add=(at,type,name,id)=>rows.push({at,type,name,id})
+ for(let m of g.active){
+ if(m.end)add(m.end,'Launch & delivery',m.name,m.id)
+ add(m.due,'Deadline',m.name,m.id)
+ }
+ g.work.forEach((w,i)=>add(w.end,w.t,w.name,-1-i))
+ add(g.day+30-(g.day-1)%30,'Monthly close','Payroll'+(g.loan?' · loan payment':'')+(g.biz.length?' · services':''),0)
+ return rows.sort((a,b)=>a.at-b.at)
+}
+function advance(limit,next=false){
+ let summary=[],startDay=g.day,count=g.reports.length,first=Object.keys(g.awards).length
+ let pending=()=>g.active.find(m=>!m.end&&!m.approved&&busy()<slots()&&plan(m)&&plan(m).cost<=g.cash)
+ if(next)limit=Math.max(1,timeline()[0].at-g.day)
+ for(let i=0;i<limit;i++){
+ if(g.events.decision&&pending()){summary.push('Approval needed • '+pending().name);break}
+ let work=g.work.filter(w=>w.end==g.day+1),before=g.reports.length,hold=g.active.filter(m=>m.end==g.day+1),prev=g.cash
+ day()
+ let results=g.reports.slice(0,g.reports.length-before),month=(g.day-1)%30==0
+ for(let w of work)summary.push(w.name+' complete')
+ for(let m of results)summary.push(m.name+' • '+m.result+' '+money(m.profit))
+ for(let m of hold)if(g.active.includes(m))summary.push('Weather hold • '+m.name)
+ if(month)summary.push('Month closed • '+money(income()-overhead())+' before debt')
+ let e=g.events,urgent=g.active.some(m=>!m.end&&m.due==g.day+3)
+ if(urgent)summary.push('Delivery deadline in 3 days')
+ if(g.cash<0||e.finance&&prev>=g.reserve&&g.cash<g.reserve||e.first&&Object.keys(g.awards).length>first||e.projects&&work.length||month&&e.month||e.decision&&urgent||results.some(m=>m.success?e.success||g.watch&&!m.approved:e.failure))return {summary,stop:true,count,startDay}
+ }
+ return {summary,stop:g.day-startDay<limit||next,count,startDay}
 }

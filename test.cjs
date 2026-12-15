@@ -1,6 +1,23 @@
 const fs=require('fs'),assert=require('node:assert/strict')
 eval(['data.js','engine.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')+'\n('+tests.toString()+')()')
 function tests(){
+ start()
+ let offer=g.market[1]
+ assert(approve(offer));let balance=g.cash
+ assert(!approve(offer));assert.equal(g.cash,balance)
+ let legacy=JSON.parse(JSON.stringify(g));delete legacy.events;legacy.version='1.0.0'
+ restore(JSON.stringify(legacy));assert.equal(g.version,'1.1.0');assert.equal(g.cash,balance)
+ assert.equal(g.fleet[g.active[0].k].state,'Assigned')
+ let end=g.active[0].end
+ assert(order('build',0));g.work[0].end=end
+ assert.equal(timeline()[0].at,end)
+ assert(advance(1,true).stop);assert.equal(g.day,end);assert.equal(g.reports[0].paid,offer.fee);assert.equal(g.fleet.length,3)
+ g.designs[0].target=4;assert.equal(recommended(0),1);assert(order('build',0));assert.equal(recommended(0),0)
+ start();book(g.market[0]);assert(advance(7).stop);assert.equal(g.day,1)
+ g.active[0].approved=true;advance(1);assert(g.active[0].end)
+ start();assert(order('research',7));g.events.projects=true
+ assert(advance(250).stop);assert(has(7));assert(g.day<251)
+ console.log('Workflow, migration, simultaneous events, reservations, recommendations and pauses passed')
  const days=n=>{while(n--)day()}
  start()
  assert.equal(g.cash,25);assert(!order('research',23))

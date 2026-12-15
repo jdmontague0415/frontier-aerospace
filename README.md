@@ -1,4 +1,4 @@
-# Frontier Aerospace 1.0.0
+# Frontier Aerospace 1.1.0
 Run a launch company through its first profitable lunar cargo delivery. This static game uses plain JavaScript, CSS, SVG and IndexedDB.
 
 ## Run
@@ -11,4 +11,7 @@ Accept University experiment and approve the plan. Next event advances to launch
 Run node test.cjs, node build.cjs and node ui-test.cjs. Install TypeScript locally with npm install --no-save typescript@5.9.3 then node check.cjs, or point TYPESCRIPT_PATH at typescript.js.
 
 ## Hosting
-Keep the source private. Once the account supports private Pages, select GitHub Actions in Settings → Pages. Run the Frontier workflow manually. Set the Actions variable PAGES_ENABLED to true for future automatic deploys. Only dist is deployed. The client code served by a public site is visible to visitors. No server secrets are used.
+[Play on GitHub Pages](https://jdmontague0415.github.io/frontier-aerospace/). Main publishes after type, engine, UI and Chrome checks. Install playwright and Chrome to run node browser-test.cjs locally. Existing v1 users should close every game tab and reopen after the update downloads. Keep the same browser profile. Never clear site data to update. Future releases show Save & update when ready.
+
+## Desk guide
+Use Operations → Review → Accept & schedule → Next event. Open Development to start research or commission a family. Infrastructure handles repeat production, stock targets, facilities and staff. Frontier contains destinations and services. Menu holds financials, archives and save management.

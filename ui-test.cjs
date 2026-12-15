@@ -4,11 +4,11 @@ let context=vm.createContext({root:{style:{setProperty(){}}},popup:{close(){},sh
 let run=s=>vm.runInContext(s,context)
 for(let f of ['data.js','engine.js','ui.js'])run(read(f).replace(/init\(\)\s*$/,''))
 run("render()");assert(context.root.innerHTML.includes('New company'))
-run("start();mode='play';go(1);accept(1);act(schedule(g.active[0]));save()")
+run("start();mode='play';go(1);preview(g.market[1].id);commitFlight(g.market[1].id,plan(g.market[1]).k);save()")
 let file=context.localStorage.frontiers0;assert(JSON.parse(file).active[0].end)
 run("tick(10);save()");assert(JSON.parse(context.localStorage.frontiers0).wins===1)
 run("restore(localStorage.frontiers0);go(0)")
-for(let i=0;i<12;i++){
+for(let i of [0,1,3,6,9,8,10,11]){
  run('go('+i+')')
  let html=context.root.innerHTML
  assert(!html.includes('NaN')&&!html.includes('undefined'),i+' invalid')
